@@ -20,11 +20,18 @@ const alerts = require('./alerts');
 const telegram = require('./telegram');
 const gistsync = require('./gistsync');
 const fs = require('fs');
+const { writeFileAtomic } = require('./store');
 const portfolio = require('./portfolio');
 const { INDICES, UNIVERSE } = require('./symbols');
 
 const app = express();
 const PORT = process.env.PORT || 3210;
+// Behind Render's proxy, trust exactly one hop so req.ip is the address that
+// proxy saw, not whatever a client typed into X-Forwarded-For (which made the
+// login rate limit trivially bypassable). Override with TRUST_PROXY if needed.
+app.set('trust proxy', process.env.TRUST_PROXY != null
+  ? (/^\d+$/.test(process.env.TRUST_PROXY) ? +process.env.TRUST_PROXY : process.env.TRUST_PROXY)
+  : (process.env.RENDER ? 1 : false));
 
 app.disable('x-powered-by');
 app.use((req, res, next) => {
@@ -85,8 +92,12 @@ const cookieValue = (req, name) => {
     .find((s) => s.startsWith(name + '='));
   return part ? decodeURIComponent(part.slice(name.length + 1)) : '';
 };
-const requestIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
-  .split(',')[0].trim();
+const requestIp = (req) => String(req.ip || req.socket.remoteAddress || '');
+// Forget stale login-failure buckets so the map can't grow without bound.
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, st] of loginFailures) if (now > st.resetAt) loginFailures.delete(ip);
+}, 15 * 60 * 1000).unref();
 function sameSecret(a, b) {
   const ah = crypto.createHash('sha256').update(String(a)).digest();
   const bh = crypto.createHash('sha256').update(String(b)).digest();
@@ -438,7 +449,7 @@ function loadWatchlist() {
 }
 function saveWatchlist(symbols) {
   fs.mkdirSync(path.dirname(WL_FILE), { recursive: true });
-  fs.writeFileSync(WL_FILE, JSON.stringify({ symbols }, null, 2));
+  writeFileAtomic(WL_FILE, JSON.stringify({ symbols }, null, 2));
   gistsync.backupSoon('watchlist.json', () => JSON.stringify({ symbols }, null, 2));
 }
 
@@ -449,7 +460,7 @@ async function watchlistCloudRestore() {
     const p = JSON.parse(content);
     if (Array.isArray(p.symbols)) {
       fs.mkdirSync(path.dirname(WL_FILE), { recursive: true });
-      fs.writeFileSync(WL_FILE, content);
+      writeFileAtomic(WL_FILE, content);
     }
   } catch {}
 }
@@ -607,7 +618,7 @@ function loadSnaps() {
 }
 function saveSnaps(snaps) {
   fs.mkdirSync(path.dirname(SNAP_FILE), { recursive: true });
-  fs.writeFileSync(SNAP_FILE, JSON.stringify({ snaps }));
+  writeFileAtomic(SNAP_FILE, JSON.stringify({ snaps }));
   gistsync.backupSoon('portfolio-history.json', () => JSON.stringify({ snaps }));
 }
 async function snapshotsCloudRestore() {
@@ -617,7 +628,7 @@ async function snapshotsCloudRestore() {
     const p = JSON.parse(content);
     if (Array.isArray(p.snaps)) {
       fs.mkdirSync(path.dirname(SNAP_FILE), { recursive: true });
-      fs.writeFileSync(SNAP_FILE, content);
+      writeFileAtomic(SNAP_FILE, content);
     }
   } catch {}
 }
@@ -730,7 +741,7 @@ function persistSectors() {
     const obj = {};
     for (const [k, v] of SECTOR_OF) if (!UNIVERSE.find((u) => u.symbol === k)) obj[k] = v;
     fs.mkdirSync(path.dirname(SECTOR_FILE), { recursive: true });
-    fs.writeFileSync(SECTOR_FILE, JSON.stringify(obj));
+    writeFileAtomic(SECTOR_FILE, JSON.stringify(obj));
   } catch {}
 }
 /** Fill in sectors for unknown symbols in the background (throttled, one pass). */
@@ -1079,9 +1090,47 @@ app.post('/api/ocr/trades', wrap(async (req, res) => {
 
 // ---------- kite ----------
 
+/**
+ * The Kite callback has to stay reachable without the app cookie, so bind it
+ * to a login this app started: the authenticated status call hands out a login
+ * URL carrying a short-lived signed state (Kite echoes it back through
+ * redirect_params), and the callback refuses tokens without a valid, unused one.
+ */
+const KITE_STATE_MS = 15 * 60 * 1000;
+const usedKiteStates = new Map(); // state -> expiry
+function kiteStateKey() {
+  const material = kite.recoveryKeyMaterial();
+  if (!material) return null;
+  return crypto.createHash('sha256').update(`stockdesk-kite-state-v1:${material}:${APP_PASSWORD}`).digest();
+}
+function mintKiteState() {
+  const key = kiteStateKey();
+  if (!key) return '';
+  const body = `${Date.now() + KITE_STATE_MS}.${crypto.randomBytes(9).toString('base64url')}`;
+  return `${body}.${crypto.createHmac('sha256', key).update(body).digest('base64url')}`;
+}
+function consumeKiteState(state) {
+  const key = kiteStateKey();
+  const parts = String(state || '').split('.');
+  if (!key || parts.length !== 3 || !/^\d+$/.test(parts[0])) return false;
+  const exp = +parts[0];
+  const now = Date.now();
+  for (const [s, e] of usedKiteStates) if (e < now) usedKiteStates.delete(s);
+  if (exp < now || usedKiteStates.has(state)) return false;
+  const body = `${parts[0]}.${parts[1]}`;
+  const expect = crypto.createHmac('sha256', key).update(body).digest('base64url');
+  if (expect.length !== parts[2].length ||
+      !crypto.timingSafeEqual(Buffer.from(expect), Buffer.from(parts[2]))) return false;
+  usedKiteStates.set(state, exp);
+  return true;
+}
+
 app.get('/api/kite/status', wrap(async (req, res) => {
+  const st = kite.status();
+  const state = st.loginUrl ? mintKiteState() : '';
+  if (state) st.loginUrl += '&redirect_params=' + encodeURIComponent('state=' + state);
   res.json({
-    ...kite.status(),
+    ...st,
     deviceBackup: !!cookieValue(req, KITE_CAPSULE_COOKIE),
   });
 }));
@@ -1097,9 +1146,13 @@ app.post('/api/kite/disconnect', wrap(async (req, res) => {
 
 /** Kite redirects here after login (set redirect URL to http://localhost:3210/api/kite/callback). */
 app.get('/api/kite/callback', wrap(async (req, res) => {
-  const { request_token, status } = req.query;
+  const { request_token, status, state } = req.query;
   if (status === 'cancelled' || !request_token) {
     return res.redirect('/#/settings?kite=cancelled');
+  }
+  if (!consumeKiteState(state)) {
+    return res.redirect('/#/settings?kite=error&msg=' + encodeURIComponent(
+      'Login link expired or was not started from StockDesk. Tap Connect again.'));
   }
   try {
     await kite.createSession(String(request_token));

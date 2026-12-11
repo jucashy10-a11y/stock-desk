@@ -306,6 +306,8 @@ async function build(extraSymbols = []) {
 
   const all = [];
   const warnings = [];
+  let succeeded = 0;
+  const failedSymbols = [];
   const CONC = 6;
   for (let i = 0; i < list.length; i += CONC) {
     await Promise.all(
@@ -319,7 +321,10 @@ async function build(extraSymbols = []) {
           if (holdings.has(sym)) warnings.push(...detectWarnings(sym, nm, sec, h.candles));
           // outcome ledger: close any open entries this chart resolves (no extra API cost)
           ledger.evaluate(sym, h.candles);
-        } catch { /* skip */ }
+          succeeded++;
+        } catch {
+          failedSymbols.push(sym);
+        }
         state.progress++;
       })
     );
@@ -359,7 +364,11 @@ async function build(extraSymbols = []) {
     results: {
       groups, top, warnings, regime: regimeInfo,
       measured: { overall: measured.overall, totalEntries: measured.totalEntries },
-      totalSetups: all.length, scanned: list.length,
+      // "scanned" counts charts that actually loaded, not charts attempted,
+      // so the UI can't claim a full sweep when some histories failed.
+      totalSetups: all.length, scanned: succeeded, attempted: list.length,
+      failed: failedSymbols.length, failedSymbols: failedSymbols.slice(0, 50),
+      failedHoldings: failedSymbols.filter((s) => holdings.has(s)),
       disclaimer:
         'Mechanical technical signals from price & volume — NOT investment advice or guaranteed trades. ' +
         'Entry/stop/target are suggested levels. "Rule prior" is an unvalidated heuristic; "Measured" is this ' +

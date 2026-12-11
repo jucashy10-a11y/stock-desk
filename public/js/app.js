@@ -490,7 +490,7 @@ async function renderDashboard() {
                 <b>${esc(dispSym(a.symbol))}</b> <span class="muted" style="font-size:.76rem">${esc(a.label)}</span>
                 ${a.status === 'triggered' ? `<div class="up" style="font-size:.72rem; font-weight:700">✓ ${esc(a.triggerNote || 'triggered')}</div>` : `<div class="muted" style="font-size:.72rem">now ₹${a.quote ? inr(a.quote.price) : '—'}</div>`}
               </div>
-              ${a.status === 'triggered' ? `<button class="btn sm" data-reset="${a.id}">reset</button>` : ''}
+              ${a.status === 'triggered' && a.type !== 'signal' ? `<button class="btn sm" data-reset="${a.id}">reset</button>` : ''}
               <button class="btn sm danger-ghost" data-delal="${a.id}">✕</button>
             </div>`).join('')}</div>`
         : '<div class="empty" style="padding:18px">No alerts — open a stock and tap 🔔 to set one.</div>';
@@ -847,7 +847,10 @@ async function renderSignals() {
       return;
     }
     const r = st.results;
-    $('#sig-sub').textContent = `${r.totalSetups} live setups across ${r.scanned} charts · updated ${istTime(st.builtAt)} · auto-refreshes`;
+    const failNote = r.failed
+      ? ` · ${r.failed} of ${r.attempted} charts failed to load${r.failedHoldings?.length ? ` (incl. holdings: ${r.failedHoldings.map((s) => s.replace(/\.(NS|BO)$/, '')).join(', ')})` : ''}`
+      : '';
+    $('#sig-sub').textContent = `${r.totalSetups} live setups across ${r.scanned} charts${failNote} · updated ${istTime(st.builtAt)} · auto-refreshes`;
 
     const measuredChip = (m) => {
       if (!m || m.winRate == null) {

@@ -7,6 +7,7 @@
  */
 
 const fs = require('fs');
+const { writeFileAtomic } = require('./store');
 const path = require('path');
 const yahoo = require('./yahoo');
 
@@ -23,7 +24,7 @@ function loadJSON(file, fallback) {
 }
 function saveJSON(file, data) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+  writeFileAtomic(file, JSON.stringify(data, null, 2));
 }
 
 /**

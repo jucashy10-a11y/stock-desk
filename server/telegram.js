@@ -8,6 +8,7 @@
  */
 
 const fs = require('fs');
+const { writeFileAtomic } = require('./store');
 const path = require('path');
 const gistsync = require('./gistsync');
 
@@ -18,7 +19,7 @@ function loadCfg() {
 }
 function saveCfg(cfg) {
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2));
+  writeFileAtomic(FILE, JSON.stringify(cfg, null, 2));
   gistsync.backupSoon('telegram.json', () => JSON.stringify(cfg, null, 2));
 }
 async function cloudRestore() {
@@ -28,7 +29,7 @@ async function cloudRestore() {
     const p = JSON.parse(content);
     if (p && (p.token || p.chatId)) {
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
-      fs.writeFileSync(FILE, content);
+      writeFileAtomic(FILE, content);
     }
   } catch {}
 }
