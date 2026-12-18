@@ -13,6 +13,7 @@
  */
 
 const fs = require('fs');
+const { writeFileAtomic } = require('./store');
 const path = require('path');
 const gistsync = require('./gistsync');
 
@@ -35,7 +36,7 @@ function load() {
 
 function save() {
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(ledger));
+  writeFileAtomic(FILE, JSON.stringify(ledger));
   gistsync.backupSoon('signal-ledger.json', () => JSON.stringify(ledger));
 }
 
@@ -47,7 +48,7 @@ async function cloudRestore() {
     if (Array.isArray(p.entries)) {
       ledger = p;
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
-      fs.writeFileSync(FILE, content);
+      writeFileAtomic(FILE, content);
     }
   } catch {}
 }

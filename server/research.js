@@ -94,6 +94,79 @@ function periodReturn(closes, days) {
 
 // ---------- scoring helpers ----------
 
+/**
+ * Risk and performance against NIFTY 50: relative returns, beta, correlation,
+ * max drawdown, downside volatility, ATR and liquidity. Pure function of the
+ * two daily candle series, aligned by calendar date.
+ */
+function performanceVsBenchmark(candles, benchCandles, price) {
+  const day = (c) => new Date(c.time * (c.time < 1e12 ? 1000 : 1)).toISOString().slice(0, 10);
+  const closes = candles.map((c) => c.close);
+  const out = {};
+  const bClose = new Map(benchCandles.map((c) => [day(c), c.close]));
+  const pairs = candles.map((c) => [c.close, bClose.get(day(c))]).filter(([, b]) => b != null);
+  const bCloses = pairs.map(([, b]) => b);
+
+  for (const [k, d] of [['1m', 21], ['3m', 63], ['6m', 126], ['1y', 252], ['2y', 500]]) {
+    const r = periodReturn(closes, d);
+    const b = periodReturn(bCloses, d);
+    out['ret' + k] = r;
+    out['bench' + k] = b;
+    out['rel' + k] = r != null && b != null ? r - b : null;
+  }
+
+  // daily returns over the last year, on dates both series traded
+  const last = pairs.slice(-253);
+  const rs = [], rb = [];
+  for (let i = 1; i < last.length; i++) {
+    rs.push(last[i][0] / last[i - 1][0] - 1);
+    rb.push(last[i][1] / last[i - 1][1] - 1);
+  }
+  if (rs.length >= 60) {
+    const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const ms = mean(rs), mb = mean(rb);
+    let cov = 0, vb = 0, vs = 0;
+    for (let i = 0; i < rs.length; i++) {
+      cov += (rs[i] - ms) * (rb[i] - mb);
+      vb += (rb[i] - mb) ** 2;
+      vs += (rs[i] - ms) ** 2;
+    }
+    out.beta = vb ? cov / vb : null;
+    out.correlation = vb && vs ? cov / Math.sqrt(vb * vs) : null;
+    const down = rs.filter((r) => r < 0);
+    out.downsideVol = down.length > 5
+      ? Math.sqrt(down.reduce((x, r) => x + r * r, 0) / down.length) * Math.sqrt(252) * 100
+      : null;
+    out.upDaysPct = (rs.filter((r) => r > 0).length / rs.length) * 100;
+  }
+
+  // max drawdown over the last year (peak-to-trough on closes)
+  const yr = closes.slice(-252);
+  let peak = -Infinity, mdd = 0;
+  for (const c of yr) { peak = Math.max(peak, c); mdd = Math.min(mdd, c / peak - 1); }
+  out.maxDrawdown1y = yr.length > 20 ? mdd * 100 : null;
+
+  // risk-adjusted 1Y return, India 10Y yield ~6.5% as the risk-free rate
+  const vol1y = annualizedVol(closes, 252);
+  out.sharpe1y = out.ret1y != null && vol1y ? (out.ret1y - 6.5) / vol1y : null;
+
+  // ATR(14) as % of price: typical daily range for stop sizing
+  const tr = [];
+  for (let i = Math.max(1, candles.length - 14); i < candles.length; i++) {
+    const c = candles[i], pc = candles[i - 1].close;
+    tr.push(Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)));
+  }
+  out.atr14Pct = tr.length && price ? (tr.reduce((a, b) => a + b, 0) / tr.length / price) * 100 : null;
+
+  // liquidity: 20-day average traded value
+  const recent = candles.slice(-20);
+  out.avgTurnover20 = recent.length
+    ? recent.reduce((a, c) => a + (c.close || 0) * (c.volume || 0), 0) / recent.length
+    : null;
+  out.benchmark = bCloses.length ? 'NIFTY 50' : null;
+  return out;
+}
+
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -205,11 +278,12 @@ function buildTwoXCase(price, fund, statements, valuation, sector = '', market =
 async function research(symbol, options = {}) {
   symbol = String(symbol || '').trim().toUpperCase();
   if (/^[A-Z0-9&-]+$/.test(symbol)) symbol += '.NS';
-  let [hist, quoteMap, fund, fin] = await Promise.all([
+  let [hist, quoteMap, fund, fin, benchHist] = await Promise.all([
     yahoo.history(symbol, '2y', '1d'),
     yahoo.quotes([symbol]),
     yahoo.fundamentals(symbol).catch(() => null),
     screener.financials(symbol).catch(() => null),
+    yahoo.history('^NSEI', '2y', '1d').catch(() => null),
   ]);
   // Screener headline ratios fill Yahoo's gaps (common for Indian small/midcaps)
   if (fin?.ratios) {
@@ -260,6 +334,7 @@ async function research(symbol, options = {}) {
   t.pctFromHigh = t.yearHigh ? ((price - t.yearHigh) / t.yearHigh) * 100 : null;
   t.pctFromLow = t.yearLow ? ((price - t.yearLow) / t.yearLow) * 100 : null;
   t.volumeTrend = t.avgVol20 && t.avgVol60 ? (t.avgVol20 / t.avgVol60 - 1) * 100 : null;
+  t.performance = performanceVsBenchmark(candles, benchHist?.candles || [], price);
 
   // ----- technical score (0-100) -----
   const tPoints = [];
@@ -600,4 +675,5 @@ async function research(symbol, options = {}) {
   };
 }
 
-module.exports = { research, buildTwoXCase };
+module.exports = {
+  performanceVsBenchmark, research, buildTwoXCase };

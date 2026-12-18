@@ -2379,3 +2379,29 @@ body {
   .health-row { align-items: flex-start; }
   .health-row b { max-width: 58%; }
 }
+
+/* ============================================================
+   StockDesk v20: calmer surfaces, consistent numbers, focus states
+   ============================================================ */
+
+/* Flat background: the grid-paper texture added noise behind dense tables. */
+body { background-image: none; background-color: var(--bg); }
+
+/* Every figure lines up in columns, everywhere. */
+.num, .stat .v, table.data td, .idx-price, .sh-price { font-variant-numeric: tabular-nums; }
+
+/* One radius and one border weight for all panels. */
+.card, .stat-grid, .modal, .settings-summary { border-radius: 8px; }
+.card { border: 1px solid var(--border); box-shadow: none; }
+
+/* Visible keyboard focus (was missing on most controls). */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Respect the system "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .ticker-track { animation: none !important; }
+}

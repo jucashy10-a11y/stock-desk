@@ -14,6 +14,7 @@
  */
 
 const fs = require('fs');
+const { writeFileAtomic } = require('./store');
 const path = require('path');
 const gistsync = require('./gistsync');
 
@@ -29,7 +30,7 @@ function load() {
 }
 function save(alerts) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify({ alerts }, null, 2));
+  writeFileAtomic(FILE, JSON.stringify({ alerts }, null, 2));
   gistsync.backupSoon('alerts.json', () => JSON.stringify({ alerts }, null, 2));
 }
 
@@ -40,7 +41,7 @@ async function cloudRestore() {
     const p = JSON.parse(content);
     if (Array.isArray(p.alerts)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(FILE, content);
+      writeFileAtomic(FILE, content);
     }
   } catch {}
 }
@@ -128,7 +129,11 @@ function notify({ symbol, name, note }) {
 function reset(id) {
   const alerts = load();
   const a = alerts.find((x) => x.id === id);
-  if (a) { a.status = 'active'; a.triggeredAt = null; a.triggerNote = null; save(alerts); }
+  if (!a) return;
+  // Signal notifications are one-shot feed rows with no price rule to re-arm:
+  // "resetting" one used to leave it active forever, never able to fire again.
+  if (a.type === 'signal') throw new Error('Signal notifications cannot be reset; delete it instead');
+  a.status = 'active'; a.triggeredAt = null; a.triggerNote = null; save(alerts);
 }
 
 function evaluate(a, q) {
