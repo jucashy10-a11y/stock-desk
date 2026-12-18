@@ -62,3 +62,24 @@ const expensive = buildTwoXCase(100, {
 }, { justifiedPE: 25, currentPE: 60 }, 'Technology', { historyDays: 500, avgTradedValue: 8e7 });
 assert.ok(expensive.requiredCagr > expensive.marketDoubleCagr, 'P/E compression must raise the earnings hurdle');
 console.log('Research 2x model: quality and rejection cases passed');
+
+// Benchmark analytics: a stock that moves exactly 2x NIFTY has beta 2, correlation 1.
+{
+  const { performanceVsBenchmark } = require('./research');
+  const day = 86400;
+  const bench = [], stock = [];
+  let b = 100, s = 100;
+  for (let i = 0; i < 300; i++) {
+    const r = Math.sin(i / 7) * 0.01;
+    b *= 1 + r; s *= 1 + 2 * r;
+    bench.push({ time: 1.7e9 + i * day, open: b, high: b, low: b, close: b, volume: 1 });
+    stock.push({ time: 1.7e9 + i * day, open: s, high: s * 1.01, low: s * 0.99, close: s, volume: 1000 });
+  }
+  const p = performanceVsBenchmark(stock, bench, s);
+  assert.ok(Math.abs(p.beta - 2) < 0.05, 'beta ~2, got ' + p.beta);
+  assert.ok(p.correlation > 0.99);
+  assert.ok(p.maxDrawdown1y < 0);
+  assert.ok(p.atr14Pct > 0 && p.avgTurnover20 > 0);
+  assert.strictEqual(p.benchmark, 'NIFTY 50');
+  console.log('Research benchmark analytics passed');
+}

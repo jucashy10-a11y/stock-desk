@@ -133,8 +133,8 @@ async function refreshConnBadge() {
       badge.classList.remove('live');
       $('#conn-label').textContent = st.reason === 'daily_expiry' ? 'KITE RESET · LOGIN' : 'DELAYED · CONNECT';
       badge.title = st.reason === 'daily_expiry'
-        ? 'Kite completed its daily 6 AM reset — tap to reconnect'
-        : 'Delayed data — tap to connect Kite for live prices';
+        ? 'Kite session expired at the 6 AM reset. Tap to reconnect.'
+        : 'Delayed data. Tap to connect Kite for live prices.';
     }
   } catch {}
 }
@@ -306,9 +306,9 @@ window.addEventListener('hashchange', route);
 
 function istGreeting() {
   const h = +new Intl.DateTimeFormat('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date());
-  if (h < 12) return 'Good morning ☀️';
-  if (h < 17) return 'Good afternoon 🌤️';
-  return 'Good evening 🌆';
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 /** NSE session state from the IST clock (holidays not tracked — weekdays only). */
@@ -359,7 +359,7 @@ async function renderDashboard() {
         <a href="#/portfolio"><span class="ml-icon portfolio">₹</span><b>Portfolio</b><small>Holdings &amp; risk</small></a>
         <a href="#/signals"><span class="ml-icon signals">↗</span><b>Signals</b><small>Setups &amp; warnings</small></a>
         <a href="#/markets"><span class="ml-icon markets">▥</span><b>Markets</b><small>Screener &amp; movers</small></a>
-        <a href="#/ideas"><span class="ml-icon ideas">✦</span><b>Top picks</b><small>Research scanner</small></a>
+        <a href="#/ideas"><span class="ml-icon ideas">▲</span><b>Top picks</b><small>Research scanner</small></a>
       </div>
     </section>
     <div class="dash-hero">
@@ -382,7 +382,7 @@ async function renderDashboard() {
         <div id="wl-body"></div>
       </div>
       <div class="card" id="alerts-card">
-        <div class="card-head"><span class="card-title">🔔 Alerts</span><span class="muted" style="font-size:.72rem">checked every minute, 24/7</span></div>
+        <div class="card-head"><span class="card-title">Alerts</span><span class="muted" style="font-size:.72rem">Checked every minute while the server is running</span></div>
         <div id="alerts-body"></div>
       </div>
     </div>
@@ -453,7 +453,7 @@ async function renderDashboard() {
               <td><span class="chg-pill ${cls(w.quote?.changePct)}">${pct(w.quote?.changePct)}</span></td>
               <td><button class="btn sm danger-ghost" data-unwatch="${esc(w.symbol)}">✕</button></td>
             </tr>`).join('')}</tbody></table>`
-        : '<div class="empty" style="padding:18px">Nothing here yet — open any stock and hit the ☆ star to track it.</div>';
+        : '<div class="empty" style="padding:18px">Watchlist is empty. Open a stock and use ☆ to add it.</div>';
       $$('#wl-body [data-unwatch]').forEach((b) => {
         b.onclick = async (e) => {
           e.stopPropagation();
@@ -493,7 +493,7 @@ async function renderDashboard() {
               ${a.status === 'triggered' && a.type !== 'signal' ? `<button class="btn sm" data-reset="${a.id}">reset</button>` : ''}
               <button class="btn sm danger-ghost" data-delal="${a.id}">✕</button>
             </div>`).join('')}</div>`
-        : '<div class="empty" style="padding:18px">No alerts — open a stock and tap 🔔 to set one.</div>';
+        : '<div class="empty" style="padding:18px">No alerts. Open a stock and use Alert to set one.</div>';
       $$('#alerts-body [data-delal]').forEach((b) => { b.onclick = async () => { await api('/api/alerts/' + b.dataset.delal, { method: 'DELETE' }); loadExtras(); }; });
       $$('#alerts-body [data-reset]').forEach((b) => { b.onclick = async () => { await api('/api/alerts/' + b.dataset.reset + '/reset', { method: 'POST' }); loadExtras(); }; });
     } catch {}
@@ -543,7 +543,7 @@ async function renderDashboard() {
         <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:.76rem" class="muted">
           <span><b class="up">${b.advances}</b> Advances</span><span><b class="down">${b.declines}</b> Declines</span>
         </div>`;
-      $('#dash-sub').innerHTML = `Indian equities at a glance — data source: <b>${market.source === 'kite' ? 'Zerodha Kite (LIVE)' : 'Yahoo Finance (delayed ~15 min)'}</b> · updated ${istTime()}`;
+      $('#dash-sub').innerHTML = `Data source: <b>${market.source === 'kite' ? 'Zerodha Kite (LIVE)' : 'Yahoo Finance (delayed ~15 min)'}</b> · updated ${istTime()}`;
     } catch (e) {
       toast('Failed to load market data: ' + e.message, 'err');
     }
@@ -777,8 +777,8 @@ async function renderSignals() {
       </div>
     </div>
     <div class="stock-tabs" id="sig-tabs">
-      <button data-t="setups" class="active">📈 Setups</button>
-      <button data-t="news">📰 News Radar</button>
+      <button data-t="setups" class="active">Setups</button>
+      <button data-t="news">News Radar</button>
       <button data-t="picks">⭐ Top Picks</button>
     </div>
     <div class="disclaimer" style="margin:0 0 16px">
@@ -862,7 +862,7 @@ async function renderSignals() {
 
     const regimeBanner = r.regime ? `
       <div class="regime-strip ${r.regime.regime}">
-        <b>${r.regime.regime === 'bull' ? '🟢 BULL TAPE' : '🔴 BEAR TAPE'}</b>
+        <b>${r.regime.regime === 'bull' ? 'BULL REGIME' : 'BEAR REGIME'}</b>
         <span>${esc(r.regime.text)}</span>
         <span class="num muted" style="margin-left:auto">NIFTY ${inr(r.regime.nifty, 0)} vs 200-DMA ${inr(r.regime.sma200, 0)}</span>
       </div>` : '';
@@ -870,17 +870,17 @@ async function renderSignals() {
     const ov = r.measured?.overall;
     const trackRecord = ov && ov.closed > 0 ? `
       <div class="track-strip">
-        📒 <b>Scanner track record</b> — ${ov.wins} target hits · ${ov.losses} stopped · ${ov.expired} expired
+        <b>Scanner track record:</b> ${ov.wins} target hits · ${ov.losses} stopped · ${ov.expired} expired
         ${ov.winRate != null ? ` · <b>${ov.winRate}% win-rate</b>` : ''}
         ${ov.avgResultPct != null ? ` · avg ${pct(ov.avgResultPct)}/trade` : ''}
-        · ${ov.open} open now — every published setup is tracked to its outcome
+        · ${ov.open} open. Every published setup is tracked to its outcome.
       </div>` : `
-      <div class="track-strip">📒 <b>Outcome tracking is ON</b> — every setup below is now recorded and marked to target/stop/expiry. Measured win-rates replace “rule priors” as evidence accumulates.</div>`;
+      <div class="track-strip"><b>Outcome tracking on.</b> Each setup is recorded and marked at target, stop or expiry. Measured win rates replace rule priors as the sample grows.</div>`;
 
     const warningsBlock = (r.warnings || []).length ? `
       <div style="margin-bottom:22px">
         <div style="display:flex; align-items:baseline; gap:10px; margin-bottom:10px">
-          <div class="card-title" style="color:var(--red)">⚠ Your Holdings — Risk Warnings (${r.warnings.length})</div>
+          <div class="card-title" style="color:var(--red)">Holdings risk warnings (${r.warnings.length})</div>
           <span class="muted" style="font-size:.74rem">deteriorating charts in stocks you own</span>
         </div>
         <div class="ideas-grid">${r.warnings.map((w) => `
@@ -907,7 +907,7 @@ async function renderSignals() {
           ${measuredChip(g.measured)}
         </div>
         <div class="ideas-grid">${g.setups.map(setupCard).join('')}</div>
-      </div>`).join('') || '<div class="card"><div class="empty">No clean setups right now — the scanner stays quiet rather than forcing trades. Check back after the next scan.</div></div>'}`;
+      </div>`).join('') || '<div class="card"><div class="empty">No setups meet the criteria in this scan.</div></div>'}`;
     const rs = $('#sig-rescan'); if (rs) rs.onclick = () => { $('#sig-body').innerHTML = '<div class="spinner"></div>'; loadSetups(true); };
   }
 
@@ -1008,7 +1008,7 @@ async function renderIdeasInto(container) {
           <div class="card"><div class="card-body" style="text-align:center; padding:36px 20px">
             <div class="spinner"></div>
             <div style="font-weight:700; margin-top:10px">Deep-scanning ${st.total || '…'} shortlisted stocks</div>
-            <div class="muted" style="font-size:.8rem; margin-top:4px">${st.progress}/${st.total || '?'} researched — full technical + fundamental workup on each</div>
+            <div class="muted" style="font-size:.8rem; margin-top:4px">${st.progress}/${st.total || '?'} researched (technical and fundamental review)</div>
             <div style="max-width:320px; height:8px; background:#e9edf4; border-radius:4px; margin:14px auto 0">
               <div style="width:${pctDone}%; height:100%; background:var(--navy); border-radius:4px; transition:width .5s"></div>
             </div>
@@ -1017,7 +1017,7 @@ async function renderIdeasInto(container) {
         return;
       }
       if (st.status === 'error') {
-        $('#ideas-body').innerHTML = `<div class="card"><div class="empty">Scan failed: ${esc(st.error || 'unknown')} — hit Re-scan.</div></div>`;
+        $('#ideas-body').innerHTML = `<div class="card"><div class="empty">Scan failed: ${esc(st.error || 'unknown')}. Use Re-scan to retry.</div></div>`;
         setPoll(null);
         return;
       }
@@ -1083,7 +1083,7 @@ async function renderCommodities() {
       </div>`;
     return `<div class="card" style="margin-bottom:18px">
       <div class="card-head">
-        <span class="card-title">${emoji} ${title} <span class="muted" style="font-weight:600; text-transform:none">· ${esc(m.unitLabel)}</span></span>
+        <span class="card-title">${emoji ? emoji + " " : ""}${title} <span class="muted" style="font-weight:600; text-transform:none">· ${esc(m.unitLabel)}</span></span>
         <span class="chg-pill ${cls(m.usdChangePct)}">${pct(m.usdChangePct)} today</span>
       </div>
       <div class="card-body">
@@ -1141,7 +1141,7 @@ async function renderCommodities() {
         </div>
 
         <div style="display:flex; gap:10px; flex-wrap:wrap">
-          <button class="btn sm" onclick="location.hash='#/stock/${chartSymbol}'">📈 COMEX chart</button>
+          <button class="btn sm" onclick="location.hash='#/stock/${chartSymbol}'">COMEX chart</button>
         </div>
       </div>
     </div>`;
@@ -1152,8 +1152,8 @@ async function renderCommodities() {
       const d = await api('/api/commodities');
       $('#cmd-sub').innerHTML = `USDINR <b class="num">₹${inr(d.usdinr)}</b> · updated ${istTime(d.generatedAt)} · refreshes every minute`;
       $('#cmd-body').innerHTML = `
-        ${metalCard(d.gold, 'GOLD', '🟡', 'GC%3DF')}
-        ${metalCard(d.silver, 'SILVER', '⚪', 'SI%3DF')}
+        ${metalCard(d.gold, 'GOLD', '', 'GC%3DF')}
+        ${metalCard(d.silver, 'SILVER', '', 'SI%3DF')}
         <div class="disclaimer">⚠ ${esc(d.disclaimer)}</div>`;
     } catch (e) {
       $('#cmd-body').innerHTML = `<div class="card"><div class="empty">Failed to load: ${esc(e.message)}</div></div>`;
@@ -1188,7 +1188,7 @@ async function renderStock(params) {
       </div>
       <div class="stock-actions" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
         <button class="btn" id="watch-btn" title="Add to watchlist">☆</button>
-        <button class="btn" id="alert-btn" title="Set price alert">🔔</button>
+        <button class="btn" id="alert-btn" title="Set price alert">Alert</button>
         <button class="btn" id="add-pf-btn" ${commodity ? 'disabled title="Use the Gold & Silver Desk for MCX exposure"' : ''}>+ Add to Portfolio</button>
         <button class="research-cta" id="research-btn">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 11h6M11 8v6"/></svg>
@@ -1261,7 +1261,7 @@ async function renderStock(params) {
   $('#alert-btn').onclick = () => {
     const cur = lastPrice ? inr(lastPrice) : '';
     const ov = modal('Set Price Alert', `
-      <p class="muted" style="font-size:.8rem; margin-bottom:12px">${esc(dispSym(symbol))}${lastPrice ? ` · now ₹${cur}` : ''} — the server checks these every minute, 24/7.</p>
+      <p class="muted" style="font-size:.8rem; margin-bottom:12px">${esc(dispSym(symbol))}${lastPrice ? ` · now ₹${cur}` : ''} · checked every minute while the server is running.</p>
       <div class="field"><label>Alert me when</label><select id="al-type">
         <option value="above">Price rises above ₹</option>
         <option value="below">Price falls below ₹</option>
@@ -1288,7 +1288,7 @@ async function renderStock(params) {
       try {
         await api('/api/alerts', { method: 'POST', body: JSON.stringify(body) });
         ov.remove();
-        toast('Alert set 🔔', 'ok');
+        toast('Alert set', 'ok');
       } catch (e) { toast(e.message, 'err'); }
     };
   };
@@ -1699,7 +1699,7 @@ async function renderStock(params) {
     const t = r.technicals;
     $('#research-area').innerHTML = `
       <div class="card">
-        <div class="card-head"><span class="card-title">Research Report — ${esc(r.name)}</span>
+        <div class="card-head"><span class="card-title">Research report: ${esc(r.name)}</span>
           <span class="muted" style="font-size:.72rem">generated ${new Date(r.generatedAt).toLocaleString('en-IN')}</span></div>
         <div class="card-body">
           <div style="display:flex; gap:26px; align-items:center; flex-wrap:wrap; margin-bottom:16px">
@@ -1772,6 +1772,8 @@ async function renderStock(params) {
             </div>
           </div>
 
+          ${performanceSection(t.performance)}
+
           ${ownershipSection(r)}
 
           ${financialsSection(r)}
@@ -1782,6 +1784,39 @@ async function renderStock(params) {
         </div>
       </div>`;
     loadPeers();
+  }
+
+  function performanceSection(p) {
+    if (!p) return '';
+    const n = (v, d = 2) => (typeof v === 'number' && isFinite(v) ? v.toFixed(d) : '—');
+    const rel = (v) => (v == null ? '—' : `<span class="${cls(v)}">${pct(v)}</span>`);
+    const rows = [['1M', '1m'], ['3M', '3m'], ['6M', '6m'], ['1Y', '1y'], ['2Y', '2y']]
+      .filter(([, k]) => p['ret' + k] != null)
+      .map(([label, k]) => `<tr><td>${label}</td><td class="num ${cls(p['ret' + k])}">${pct(p['ret' + k])}</td>
+        <td class="num">${p['bench' + k] != null ? pct(p['bench' + k]) : '—'}</td><td class="num">${rel(p['rel' + k])}</td></tr>`)
+      .join('');
+    return `
+      <div style="margin-top:18px">
+        <div class="card-title" style="margin-bottom:10px">Performance and risk vs ${esc(p.benchmark || 'NIFTY 50')}</div>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px">
+          <div style="overflow-x:auto">
+            <table class="data"><thead><tr><th>Period</th><th>Stock</th><th>NIFTY</th><th>Excess</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="4" class="muted">Not enough history</td></tr>'}</tbody></table>
+          </div>
+          <div class="stat-grid">
+            ${[
+              ['Beta (1Y)', n(p.beta)],
+              ['Correlation', n(p.correlation)],
+              ['Max drawdown (1Y)', p.maxDrawdown1y != null ? `<span class="down">${p.maxDrawdown1y.toFixed(1)}%</span>` : '—'],
+              ['Downside vol (ann.)', p.downsideVol != null ? p.downsideVol.toFixed(1) + '%' : '—'],
+              ['Sharpe (1Y, rf 6.5%)', n(p.sharpe1y)],
+              ['ATR (14) % of price', p.atr14Pct != null ? p.atr14Pct.toFixed(2) + '%' : '—'],
+              ['Up days (1Y)', p.upDaysPct != null ? p.upDaysPct.toFixed(0) + '%' : '—'],
+              ['Avg daily turnover', p.avgTurnover20 ? '₹' + inrShort(p.avgTurnover20) : '—'],
+            ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('')}
+          </div>
+        </div>
+      </div>`;
   }
 
   // ----- add to portfolio -----
@@ -1841,7 +1876,7 @@ async function renderPortfolio() {
         <button class="btn sm danger-ghost" id="pf-delete">Delete</button>
         <button class="btn primary sm" id="pf-add-tx">+ Add Stock</button>
         <button class="btn sm" id="pf-import">⬆ Import</button>
-        <button class="btn sm" id="pf-shot">📷 Screenshot</button>
+        <button class="btn sm" id="pf-shot">Screenshot</button>
       </div>
     </div>
     <div class="acct-pills" id="pf-pills"></div>
@@ -2075,7 +2110,7 @@ async function renderPortfolio() {
             method: 'POST',
             body: JSON.stringify({ symbol: sym, avgPrice: price }),
           });
-          toast(`${dispSym(sym)} cost basis fixed ✓`, 'ok');
+          toast(`${dispSym(sym)} cost basis updated`, 'ok');
           load();
         } catch (err) { toast(err.message, 'err'); }
       };
@@ -2317,7 +2352,7 @@ async function renderPortfolio() {
     const ov = modal('Import Portfolio CSV', `
       <p class="muted" style="font-size:.82rem; margin-bottom:12px">
         Supports MoneyControl-format CSV: <br/><code style="font-size:.72rem">ISIN, Stock Name, Date, Buy/Sell, Exchange, Qty, Price</code><br/>
-        Stock names are auto-matched to NSE/BSE symbols — large files may take a minute on first import.
+        Stock names are matched to NSE/BSE symbols. Large files can take a minute on first import.
       </p>
       <div class="dropzone" id="dz">Drop CSV here or <b>click to browse</b></div>
       <div id="imp-status" style="margin-top:12px; font-size:.82rem"></div>`);
@@ -2402,7 +2437,7 @@ async function renderPortfolio() {
         const ns = quotes[r.symbol + '.NS'];
         const bo = quotes[r.symbol + '.BO'];
         const q = r.exchange === 'BSE' ? bo : r.exchange === 'NSE' ? ns : (ns || bo);
-        if (!q?.price) { r.ok = false; r.note = 'symbol not found — check spelling'; continue; }
+        if (!q?.price) { r.ok = false; r.note = 'symbol not found, check spelling'; continue; }
         r.exchange = q.symbol?.endsWith('.BO') ? 'BSE' : 'NSE';
         r.ltp = q.price;
         const cands = [];
@@ -2428,7 +2463,7 @@ async function renderPortfolio() {
         $('#shot-preview', ov).innerHTML = `
           ${ocrText ? `<details style="margin:10px 0"><summary class="muted" style="font-size:.76rem; cursor:pointer">Show what the OCR saw (for debugging)</summary>
             <pre style="font-size:.64rem; background:#f4f6fa; padding:10px; border-radius:8px; overflow-x:auto; max-height:160px">${esc(ocrText)}</pre></details>` : ''}
-          <div class="muted" style="font-size:.78rem; margin:10px 0 6px"><b>Fallback:</b> type or paste the trades below — one per line, format: <code>SYMBOL QTY PRICE</code> (e.g. <code>TATSILV 500 22.45</code>)</div>
+          <div class="muted" style="font-size:.78rem; margin:10px 0 6px"><b>Fallback:</b> type or paste trades below, one per line, format: <code>SYMBOL QTY PRICE</code> (e.g. <code>TATSILV 500 22.45</code>)</div>
           <textarea id="shot-manual" rows="4" style="width:100%; border:1px solid var(--border); border-radius:8px; padding:9px; font-family:var(--mono); font-size:.8rem" placeholder="BAJAJ-AUTO 1 9816&#10;TATSILV 500 22.45"></textarea>
           <button class="btn primary sm" id="shot-parse-manual" style="margin-top:8px">Parse these lines</button>`;
         $('#shot-parse-manual', ov).onclick = () => {
@@ -2437,12 +2472,12 @@ async function renderPortfolio() {
             const m = line.trim().match(/^([A-Za-z0-9&-]{2,20})[\s,]+(\d+)[\s,]+([\d.]+)$/);
             if (m) manual.push({ symbol: m[1].toUpperCase(), type: 'BUY', qty: +m[2], price: +m[3] });
           }
-          if (!manual.length) return toast('No valid lines — use: SYMBOL QTY PRICE', 'err');
+          if (!manual.length) return toast('No valid lines. Format: SYMBOL QTY PRICE', 'err');
           validateRows(manual).then((v) => showPreview(v));
         };
         return;
       }
-      status.innerHTML = `<b class="up">Found ${rows.length} transaction${rows.length > 1 ? 's' : ''}</b> — check &amp; edit before saving:`;
+      status.innerHTML = `<b class="up">Found ${rows.length} transaction${rows.length > 1 ? 's' : ''}</b>. Review and edit before saving:`;
       const statusChip = (r) =>
         r.ok === true ? `<span class="chg-pill up" title="live price ₹${inr(r.ltp)}">✓</span>`
         : r.ok === false ? `<span class="chg-pill down" title="${esc(r.note || '')}">⚠</span>` : '';
@@ -2483,8 +2518,8 @@ async function renderPortfolio() {
           : `<b class="down">Blocked: ${invalidCount} row${invalidCount === 1 ? '' : 's'} could not be verified.</b>`;
         $('#shot-save', ov).disabled = true;
         $('#shot-save', ov).textContent = countMismatch
-          ? `Cannot save — row count must be ${expectedCount}`
-          : `Cannot save — verify every row`;
+          ? `Cannot save: row count must be ${expectedCount}`
+          : `Cannot save: verify every row`;
       }
       $('#shot-save', ov).onclick = async () => {
         if (expectedCount && rows.length !== expectedCount) return toast('Cannot save: OCR count does not match XTS', 'err');
@@ -2496,7 +2531,7 @@ async function renderPortfolio() {
         const csv = valid.map((r) => `,${r.symbol},${r.date || d},${r.type === 'SELL' ? 'Sell' : 'Buy'},${r.exchange || 'NSE'},${r.qty},${r.price}`).join('\n');
         try {
           const res = await api(`/api/portfolios/${activePfId}/import`, { method: 'POST', body: JSON.stringify({ csv }) });
-          toast(`Saved ${res.imported} transaction${res.imported > 1 ? 's' : ''} 🎉`, 'ok');
+          toast(`Saved ${res.imported} transaction${res.imported > 1 ? 's' : ''}`, 'ok');
           if (res.failed?.length) toast('Could not match: ' + res.failed.map((f) => f.name).join(', '), 'err');
           ov.remove();
           loadList();
@@ -2537,7 +2572,7 @@ async function renderPortfolio() {
 
 async function renderSettings() {
   const qs = new URLSearchParams((location.hash.split('?')[1] || ''));
-  if (qs.get('kite') === 'connected') toast('Kite connected — live data enabled 🎉', 'ok');
+  if (qs.get('kite') === 'connected') toast('Kite connected. Live data on.', 'ok');
   if (qs.get('kite') === 'error') toast('Kite login failed: ' + (qs.get('msg') || ''), 'err');
   if (qs.get('kite') === 'cancelled') toast('Kite login cancelled', 'err');
 
@@ -2590,7 +2625,7 @@ async function renderSettings() {
   $('#cb-url').textContent = location.origin + '/api/kite/callback';
   $('#cb-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(location.origin + '/api/kite/callback'); toast('Redirect URL copied', 'ok'); }
-    catch { toast('Copy failed — select the URL manually', 'err'); }
+    catch { toast('Copy failed. Select the URL manually.', 'err'); }
   };
   $('#terminal-logout').onclick = async () => {
     await api('/api/logout', { method: 'POST' });
@@ -2607,14 +2642,14 @@ async function renderSettings() {
       $('#tg-body').innerHTML = `
         <p class="muted" style="font-size:.8rem; line-height:1.55; margin-top:0">
           Morning brief (8:40 IST), new high-quality setups, holdings risk warnings, alert hits and the daily
-          Kite-login reminder — pushed straight to your Telegram.
+          Kite login reminder, sent to Telegram.
         </p>
         ${st.hasToken ? '' : `
         <div class="field"><label>Bot token (from @BotFather)</label><input id="tg-token" placeholder="123456:ABC…" autocomplete="off" /></div>
         <button class="btn primary sm" id="tg-save">Save token</button>`}
         ${st.hasToken && !st.linked ? `
         <div style="font-size:.8rem; margin-bottom:10px"><b>Link your chat:</b> open your bot in Telegram, press <b>START</b>, then tap the button below.</div>
-        <button class="btn primary sm" id="tg-link">I pressed Start — link me</button>` : ''}
+        <button class="btn primary sm" id="tg-link">I pressed Start, link me</button>` : ''}
         ${st.linked ? `
         <div style="display:flex; gap:8px; flex-wrap:wrap">
           <button class="btn sm" id="tg-test">Send test message</button>
@@ -2626,13 +2661,13 @@ async function renderSettings() {
       };
       const lk = $('#tg-link');
       if (lk) lk.onclick = async () => {
-        try { const r = await api('/api/telegram/link', { method: 'POST' }); toast(`Linked to ${r.name} 🎉`, 'ok'); loadTelegram(); }
+        try { const r = await api('/api/telegram/link', { method: 'POST' }); toast(`Linked to ${r.name}`, 'ok'); loadTelegram(); }
         catch (e) { toast(e.message, 'err'); }
       };
       const ts = $('#tg-test');
       if (ts) ts.onclick = async () => {
         const r = await api('/api/telegram/test', { method: 'POST' });
-        toast(r.ok ? 'Sent — check Telegram 📱' : 'Send failed — check the token/link', r.ok ? 'ok' : 'err');
+        toast(r.ok ? 'Sent. Check Telegram.' : 'Send failed. Check the token and link.', r.ok ? 'ok' : 'err');
       };
     } catch (e) {
       $('#tg-body').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
@@ -2714,7 +2749,7 @@ async function renderSettings() {
     const disc = $('#k-disc');
     if (disc) disc.onclick = async () => {
       await api('/api/kite/disconnect', { method: 'POST' });
-      toast('Disconnected — using delayed data', 'ok');
+      toast('Disconnected. Using delayed data.', 'ok');
       loadKite();
       refreshConnBadge();
     };
@@ -2722,7 +2757,7 @@ async function renderSettings() {
     if (rtGo) rtGo.onclick = async () => {
       try {
         await api('/api/kite/session', { method: 'POST', body: JSON.stringify({ requestToken: $('#k-rt').value }) });
-        toast('Kite connected — live data enabled 🎉', 'ok');
+        toast('Kite connected. Live data on.', 'ok');
         loadKite();
         refreshConnBadge();
       } catch (e) { toast(e.message, 'err'); }
